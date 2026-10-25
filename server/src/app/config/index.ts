@@ -11,7 +11,9 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().default(4000),
   DATABASE_URL: z.url("DATABASE_URL must be a valid postgres:// URL"),
   JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 characters"),
-  JWT_EXPIRES_IN: z.string().default("12h"),
+  // Short-lived access token; the refresh token silently renews it.
+  JWT_EXPIRES_IN: z.string().default("10m"),
+  JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().int().min(1).default(7),
   CLIENT_ORIGIN: z.string().default("http://localhost:3000"),
   COOKIE_SECURE: z
     .enum(["true", "false"])
@@ -48,8 +50,10 @@ const config = {
     issuer: "ph-submissions",
   },
   cookie: {
-    name: "ph_token",
-    maxAgeMs: 12 * 60 * 60 * 1000, // 12h — matches the JWT expiry
+    accessName: "ph_token",
+    refreshName: "ph_refresh",
+    accessMaxAgeMs: 10 * 60 * 1000, // 10 min — matches the access JWT expiry
+    refreshMaxAgeMs: env.JWT_REFRESH_EXPIRES_DAYS * 24 * 60 * 60 * 1000,
     secure: env.COOKIE_SECURE,
   },
   rateLimit: {

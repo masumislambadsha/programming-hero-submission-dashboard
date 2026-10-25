@@ -14,7 +14,7 @@ export interface AuthUser {
  * "Is this caller who they claim to be?" — proven by a valid JWT cookie.
  */
 export function checkAuth(req: Request, _res: Response, next: NextFunction): void {
-  const token = req.cookies?.[config.cookie.name] as string | undefined;
+  const token = req.cookies?.[config.cookie.accessName] as string | undefined;
 
   if (!token) {
     return next(new AppError(401, "You must be logged in to do that."));

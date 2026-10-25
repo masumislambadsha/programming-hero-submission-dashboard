@@ -37,7 +37,10 @@ Haiti `#0C0518` ✨).
 
 ### Authentication & RBAC
 
-- 🔐 JWT (12h) stored in an **httpOnly cookie** — never accessible to JS
+- 🔐 **Dual tokens**: 10-minute access JWT + 7-day *rotating* refresh token, both in
+  **httpOnly cookies** — never accessible to JS. Refresh tokens are opaque, stored
+  only as SHA-256 hashes, single-use, and replay of a used token revokes the whole
+  session family. The client silently refreshes on 401 (single-flight) and retries.
 - 👨‍🎓 Students self-signup; 🧑‍ mentors/admins are **seeded directly in the
   database** (no API endpoint can ever create a privileged account)
 - 🚧 Route guards on three layers:
@@ -168,7 +171,8 @@ Open **http://localhost:3000** 🚀
 | ------ | --------------------------------- | ------- | ------------------------------------ |
 | POST   | `/api/v1/auth/signup`             | public  | students only, role forced server-side |
 | POST   | `/api/v1/auth/login`              | public  | sets httpOnly JWT cookie             |
-| POST   | `/api/v1/auth/logout`             | public  | clears cookie                        |
+| POST   | `/api/v1/auth/refresh`            | cookie  | rotates refresh token, new access JWT |
+| POST   | `/api/v1/auth/logout`             | public  | revokes refresh family, clears cookies |
 | GET    | `/api/v1/auth/me`                 | any     | current user (fresh from DB)         |
 | POST   | `/api/v1/submissions`             | student | rate-limited 5/15min, dup-checked    |
 | GET    | `/api/v1/submissions/mine`        | student | own submissions + feedback           |
@@ -195,9 +199,9 @@ so the browser only ever talks to one origin and cookies flow without CORS.
 - **`liveUrl` is optional** — not every course project is deployed.
 - **Stats cache**: a tiny in-memory TTL cache (30s) + explicit invalidation
   on writes — the same shape a Redis layer would have, at dashboard scale.
-- **Role freshness**: the role lives in the JWT (12h) so authorization costs no DB
-  read per request; `/auth/me` is always fresh. Tradeoff: a demoted mentor keeps
-  access until the token expires.
+- **Role freshness**: the role lives in the 10-minute access JWT, so authorization
+  costs no DB read per request. Every refresh re-reads the role from the database,
+  so a demoted/deleted user loses access within 10 minutes.
 - **Duplicates are per student** — two students may submit the same repo.
 - **Security**: helmet, credentialed CORS, 100kb body limit, no stack traces
   in production responses, bcrypt cost 10, no account-enumeration on login.
@@ -242,7 +246,8 @@ and seeded with the demo accounts above.
 | ---------------- | ------------------------------------------------------------ |
 | `DATABASE_URL`   | Neon **pooled** connection string (`...-pooler...?sslmode=require`) |
 | `JWT_SECRET`     | 32-byte random hex (`openssl rand -hex 32`)                  |
-| `JWT_EXPIRES_IN` | `12h`                                                        |
+| `JWT_EXPIRES_IN` | `10m`                                                        |
+| `JWT_REFRESH_EXPIRES_DAYS` | `7`                                                |
 | `COOKIE_SECURE`  | `true` (HTTPS)                                               |
 | `CLIENT_ORIGIN`  | comma-separated origins, e.g. `http://localhost:3000,https://ph-submissions-web.onrender.com` |
 | `NODE_ENV`       | `production`                                                 |

@@ -1,27 +1,33 @@
-import type { Response } from "express";
+import type { CookieOptions, Response } from "express";
 import config from "../config";
 
 /**
- * The JWT lives in an httpOnly cookie:
- * - httpOnly      → JavaScript (XSS) cannot read the token
- * - sameSite=lax  → not sent on cross-site POSTs (basic CSRF hardening)
- * - secure        → HTTPS-only in production
+ * Two httpOnly cookies carry the session:
+ * - access  (10 min) → short-lived JWT proving who you are on every request
+ * - refresh (7 days) → opaque random token, only exchangeable for a new pair
+ *
+ * httpOnly keeps both away from JavaScript (XSS); sameSite=lax blocks them on
+ * cross-site POSTs (basic CSRF hardening); secure makes them HTTPS-only in prod.
  */
-export function setAuthCookie(res: Response, token: string) {
-  res.cookie(config.cookie.name, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: config.cookie.secure,
-    maxAge: config.cookie.maxAgeMs,
-    path: "/",
+const base = (): CookieOptions => ({
+  httpOnly: true,
+  sameSite: "lax",
+  secure: config.cookie.secure,
+  path: "/",
+});
+
+export function setAuthCookies(res: Response, tokens: { accessToken: string; refreshToken: string }) {
+  res.cookie(config.cookie.accessName, tokens.accessToken, {
+    ...base(),
+    maxAge: config.cookie.accessMaxAgeMs,
+  });
+  res.cookie(config.cookie.refreshName, tokens.refreshToken, {
+    ...base(),
+    maxAge: config.cookie.refreshMaxAgeMs,
   });
 }
 
-export function clearAuthCookie(res: Response) {
-  res.clearCookie(config.cookie.name, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: config.cookie.secure,
-    path: "/",
-  });
+export function clearAuthCookies(res: Response) {
+  res.clearCookie(config.cookie.accessName, base());
+  res.clearCookie(config.cookie.refreshName, base());
 }

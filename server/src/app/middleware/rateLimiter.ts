@@ -46,3 +46,13 @@ export const authLimiter = rateLimit({
   handler: (_req, res) =>
     res.status(429).json(json("Too many login attempts. Please try again in a few minutes.")),
 });
+
+/** Refresh runs silently every ~10 min per user, so it gets a looser budget than login. */
+export const refreshLimiter = rateLimit({
+  windowMs: config.rateLimit.windowMs,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler: (_req, res) =>
+    res.status(429).json(json("Too many session refreshes. Please try again shortly.")),
+});

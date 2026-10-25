@@ -23,15 +23,43 @@ export class ApiRequestError extends Error {
 
 type RequestOptions = Omit<RequestInit, "body"> & { body?: unknown };
 
+/** Endpoints where a 401 is a real answer (bad password, dead session), not an expired access token. */
+const NO_REFRESH_PATHS = ["/auth/login", "/auth/signup", "/auth/refresh", "/auth/logout"];
+
+/**
+ * Single-flight refresh: when several requests hit an expired access token at
+ * once they all await ONE /auth/refresh call. Refresh tokens rotate and are
+ * single-use, so parallel refreshes would otherwise invalidate each other.
+ */
+let refreshInFlight: Promise<boolean> | null = null;
+
+function refreshSession(): Promise<boolean> {
+  refreshInFlight ??= fetch(`${API_BASE_URL}/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+  })
+    .then((res) => res.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshInFlight = null;
+    });
+  return refreshInFlight;
+}
+
 /**
  * Thin fetch wrapper around the API envelope:
  *   { success: true, message, data, meta } | { success: false, message, errors }
  *
- * - always sends cookies (auth lives in an httpOnly cookie)
+ * - always sends cookies (auth lives in httpOnly access + refresh cookies)
+ * - on 401 transparently refreshes the session once and retries
  * - throws ApiRequestError on failure so hooks/callers can surface a message
  * - returns the full envelope so callers can read `data` and `meta`
  */
-async function apiClient<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function apiClient<T>(
+  path: string,
+  options: RequestOptions = {},
+  isRetry = false,
+): Promise<T> {
   const { body, headers, ...rest } = options;
 
   let res: Response;
@@ -47,6 +75,12 @@ async function apiClient<T>(path: string, options: RequestOptions = {}): Promise
     });
   } catch {
     throw new ApiRequestError(0, "Cannot reach the server. Is the API running?");
+  }
+
+  // Access token (10 min) expired → silently renew via the refresh cookie and
+  // replay the request once. If refresh fails the 401 falls through below.
+  if (res.status === 401 && !isRetry && !NO_REFRESH_PATHS.includes(path)) {
+    if (await refreshSession()) return apiClient<T>(path, options, true);
   }
 
   let payload: unknown = null;

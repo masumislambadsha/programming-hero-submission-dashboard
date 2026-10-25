@@ -1,0 +1,21 @@
+// Server-side record of an issued refresh token.
+//
+// Only the SHA-256 hash is stored — a leaked table cannot be replayed. Tokens
+// rotate on every refresh: the old row is revoked and a new one is created in
+// the same `family`, so a replayed (already-used) token reveals theft and the
+// whole family can be revoked at once.
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  family    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([family])
+}

@@ -20,6 +20,7 @@ model User {
   submissions   Submission[]     @relation("StudentSubmissions")
   reviewedSubs  Submission[]     @relation("ReviewedSubmissions")
   feedbackNotes ReviewFeedback[]
+  refreshTokens RefreshToken[]
 
   @@index([role])
 }

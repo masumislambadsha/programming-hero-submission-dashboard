@@ -57,13 +57,20 @@ export function proxy(request: NextRequest) {
   if (isRouterInternalRequest(request)) return NextResponse.next();
 
   const { pathname, searchParams } = request.nextUrl;
+  // The access cookie lives only 10 minutes; the refresh cookie (7 days) means
+  // "has a session that can be renewed". With only the refresh cookie the role
+  // is unknown here, so we let the page load and the client-side guard
+  // (useMe → silent refresh) decides. The API still enforces everything.
   const token = request.cookies.get("ph_token")?.value;
+  const hasRefresh = Boolean(request.cookies.get("ph_refresh")?.value);
   const role = token ? roleFromToken(token) : null;
-  const isAuthenticated = Boolean(token);
+  const isAuthenticated = Boolean(token) || hasRefresh;
 
   const isAuthPage = pathname === "/login" || pathname === "/signup";
   if (isAuthPage) {
-    if (!isAuthenticated) return NextResponse.next();
+    // Without an access token we cannot tell where to send them (or whether
+    // the refresh token is still valid), so show the form.
+    if (!token) return NextResponse.next();
 
     const next = searchParams.get("next");
     let destination = ROLE_HOME[role ?? ""] ?? "/";
