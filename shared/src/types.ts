@@ -24,11 +24,10 @@ export type Submission = {
   status: SubmissionStatus;
   reviewedAt: string | null;
   createdAt: string;
-  /** Present on student queries; mentor lists expose `_count` instead. */
+  /** Review notes, newest first. */
   feedback?: SubmissionFeedback[];
   student?: { id: string; name: string; email: string };
   reviewer?: { id: string; name: string } | null;
-  _count?: { feedback: number };
 };
 
 export type PaginationMeta = {

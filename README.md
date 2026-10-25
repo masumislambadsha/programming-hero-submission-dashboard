@@ -32,6 +32,8 @@ Haiti `#0C0518` ✨).
   (`/mentor?status=APPROVED&page=2` — shareable, refresh-safe)
 - ✅❌ Approve / reject actions with an optional feedback note
   (status change + feedback written in one nested Prisma mutation)
+- 🔎 Details dialog: full description, repo/live links and review history
+  before deciding; decided items can be flipped (same-status repeats → 409)
 
 ### Authentication & RBAC
 
@@ -186,17 +188,27 @@ so the browser only ever talks to one origin and cookies flow without CORS.
 ## 🧪 Design Decisions (the "intentional ambiguities")
 
 - **One student, many submissions** — allowed, but never the *same repo twice*
-  (`(studentId, repoUrl)` unique). Mentors can re-review (flip a decision).
+  (`(studentId, repoUrl)` unique). Mentors can flip a decision (Approved ↔ Rejected); repeating the same one is rejected.
 - **Feedback is a separate model** (1—N per submission) instead of a column,
   so notes accumulate with author + timestamp — and it gives the schema
   real relations to teach with.
 - **`liveUrl` is optional** — not every course project is deployed.
 - **Stats cache**: a tiny in-memory TTL cache (30s) + explicit invalidation
   on writes — the same shape a Redis layer would have, at dashboard scale.
+- **Role freshness**: the role lives in the JWT (12h) so authorization costs no DB
+  read per request; `/auth/me` is always fresh. Tradeoff: a demoted mentor keeps
+  access until the token expires.
+- **Duplicates are per student** — two students may submit the same repo.
 - **Security**: helmet, credentialed CORS, 100kb body limit, no stack traces
   in production responses, bcrypt cost 10, no account-enumeration on login.
 
 ---
+
+## 🧪 Tests
+
+```bash
+pnpm --filter @ph/shared build && pnpm --filter server test
+```
 
 ## 🎥 Teaching Material
 

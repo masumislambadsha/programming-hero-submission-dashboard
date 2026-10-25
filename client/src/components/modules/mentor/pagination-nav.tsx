@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PAGINATION } from "@ph/shared";
 import type { PaginationMeta, SubmissionStatus } from "@/types";
 import { Button } from "@/components/ui/button";
 
@@ -11,8 +12,14 @@ export function PaginationNav({
   status?: SubmissionStatus;
 }) {
   const { page, totalPages, total } = pagination;
-  const hrefFor = (p: number) =>
-    `/mentor${status ? `?status=${status}` : ""}${status ? "&" : "?"}page=${p}`;
+  // Keep every active filter (status + page size) in the URL.
+  const hrefFor = (p: number) => {
+    const params = new URLSearchParams();
+    if (status) params.set("status", status);
+    if (pagination.limit !== PAGINATION.DEFAULT_LIMIT) params.set("limit", String(pagination.limit));
+    params.set("page", String(p));
+    return `/mentor?${params.toString()}`;
+  };
 
   return (
     <div className="flex items-center justify-between gap-4 pt-2">

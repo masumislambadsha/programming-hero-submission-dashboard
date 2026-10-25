@@ -82,7 +82,10 @@ export async function listAll(query: ListSubmissionsQuery): Promise<SubmissionLi
       include: {
         student: { select: { id: true, name: true, email: true } },
         reviewer: { select: { id: true, name: true } },
-        _count: { select: { feedback: true } },
+        feedback: {
+          select: { id: true, comment: true, createdAt: true, reviewer: { select: { name: true } } },
+          orderBy: { createdAt: "desc" },
+        },
       },
     }),
     prisma.submission.count({ where }),
@@ -94,6 +97,7 @@ export async function listAll(query: ListSubmissionsQuery): Promise<SubmissionLi
     ...row,
     createdAt: row.createdAt.toISOString(),
     reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+    feedback: row.feedback.map((f) => ({ ...f, createdAt: f.createdAt.toISOString() })),
   }));
 
   return { items, meta: calculatePagination(total, page, limit) };
@@ -125,7 +129,9 @@ export async function createSubmission(studentId: string, input: CreateSubmissio
       data: {
         projectName: input.projectName,
         repoUrl,
-        liveUrl: input.liveUrl ? normalizeRepoUrl(input.liveUrl) : null,
+        // Stored as entered: live-site paths can be case-sensitive, so only the
+        // repo URL (used for duplicate detection) is normalized.
+        liveUrl: input.liveUrl ?? null,
         description: input.description,
         studentId,
       },
@@ -163,6 +169,12 @@ export async function reviewSubmission(
 
   if (!existing) {
     throw new AppError(404, "This submission no longer exists.");
+  }
+
+  // Changing a decision is allowed; repeating the same one is a no-op that
+  // would only pile up duplicate feedback notes.
+  if (existing.status === input.status) {
+    throw new AppError(409, `This submission is already ${input.status.toLowerCase()}.`);
   }
 
   const submission = await prisma.submission.update({

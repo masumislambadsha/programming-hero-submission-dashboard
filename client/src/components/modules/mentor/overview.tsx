@@ -86,7 +86,7 @@ export function MentorOverview() {
             </Card>
           ) : (
             <>
-              <SubmissionsTable items={list?.items ?? []} />
+              <SubmissionsTable items={list?.items ?? []} page={query.page} />
               <PaginationNav
                 pagination={
                   list?.meta ?? {

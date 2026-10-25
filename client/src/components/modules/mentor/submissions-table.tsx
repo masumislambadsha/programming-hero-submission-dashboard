@@ -1,7 +1,8 @@
-import Link from "next/link";
 import type { Submission } from "@/types";
 import { StatusBadge } from "@/components/ui/status-badge";
+import Link from "next/link";
 import { ReviewActions } from "./review-actions";
+import { SubmissionDetails } from "./submission-details";
 import {
   Table,
   TableBody,
@@ -18,15 +19,20 @@ function formatDate(iso: string) {
   });
 }
 
-export function SubmissionsTable({ items }: { items: Submission[] }) {
+export function SubmissionsTable({ items, page = 1 }: { items: Submission[]; page?: number }) {
   if (items.length === 0) {
     return (
       <div className="grid place-items-center rounded-2xl border border-dashed border-border/70 bg-card/50 py-16 text-center">
         <p className="text-4xl">🔍</p>
         <p className="mt-3 font-heading font-medium">Nothing here</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          No submissions match this filter.
+          {page > 1 ? "This page is past the end of the results." : "No submissions match this filter."}
         </p>
+        {page > 1 && (
+          <Link href="/mentor" className="mt-3 text-sm text-primary hover:underline">
+            Back to the first page
+          </Link>
+        )}
       </div>
     );
   }
@@ -82,27 +88,24 @@ export function SubmissionsTable({ items }: { items: Submission[] }) {
                 <StatusBadge status={s.status} />
               </TableCell>
               <TableCell className="pr-5 text-right">
-                {s.status === "PENDING" ? (
-                  <div className="flex justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <SubmissionDetails submission={s} />
+                  {/* PENDING can go either way; a decided item can be flipped. */}
+                  {s.status !== "APPROVED" && (
                     <ReviewActions
                       submissionId={s.id}
                       projectName={s.projectName}
                       action="APPROVED"
                     />
+                  )}
+                  {s.status !== "REJECTED" && (
                     <ReviewActions
                       submissionId={s.id}
                       projectName={s.projectName}
                       action="REJECTED"
                     />
-                  </div>
-                ) : (
-                  <Link
-                    href={`/mentor?status=${s.status}`}
-                    className="text-xs text-muted-foreground hover:text-primary"
-                  >
-                    reviewed {s.reviewedAt ? formatDate(s.reviewedAt) : ""}
-                  </Link>
-                )}
+                  )}
+                </div>
               </TableCell>
             </TableRow>
           ))}
